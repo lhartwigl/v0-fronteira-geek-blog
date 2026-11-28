@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import * as security from '../lib/account-security.mjs'
 import * as policy from '../lib/editorial-policy.mjs'
-import { EditorialError } from '../lib/editorial-ai.ts'
+import { EditorialError, isEditorialAiConfigured } from '../lib/editorial-ai.ts'
 
 const require = createRequire(import.meta.url)
 function load(relative, overrides) {
@@ -27,24 +27,24 @@ test('geração exige sessão e origem, aceita autores e informa chave ausente s
   const route = load('../app/api/ai/generate/route.ts', {
     '@/lib/access': { authenticated },
     '@/lib/auth-throttle': { consumePublicAttempt: async (_request, scope) => { scopes.push(scope); return true } },
-    '@/lib/editorial-ai': { EditorialError, generateArticle: async () => { generated++; return { content: '<p>Rascunho</p>' } } },
+    '@/lib/editorial-ai': { EditorialError, isEditorialAiConfigured, generateArticle: async () => { generated++; return { content: '<p>Rascunho</p>' } } },
   })
   const request = (origin = 'http://127.0.0.1:3001') => new Request('http://127.0.0.1:3001/api/ai/generate', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Tema de teste' }) })
-  const original = process.env.OPENAI_API_KEY
+  const original = process.env.GEMINI_API_KEY
   try {
-    delete process.env.OPENAI_API_KEY
+    delete process.env.GEMINI_API_KEY
     assert.equal((await route.POST(request())).status, 401)
     user = { userId: 42, role: 'AUTHOR' }
     assert.equal((await route.POST(request('https://other.example'))).status, 403)
     assert.equal((await route.POST(request())).status, 503)
     assert.equal(generated, 0)
     assert.deepEqual(scopes, [])
-    process.env.OPENAI_API_KEY = 'fake-test-key'
+    process.env.GEMINI_API_KEY = 'fake-test-key'
     const result = await route.POST(request())
     assert.equal(result.status, 200)
     assert.equal((await result.json()).content, '<p>Rascunho</p>')
     assert.deepEqual(scopes, ['ai:42'])
-  } finally { restore('OPENAI_API_KEY', original) }
+  } finally { restore('GEMINI_API_KEY', original) }
 })
 
 test('agendamento exige segredo, ativação e produção; prévia nunca publica', async () => {

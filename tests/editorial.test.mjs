@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { articleHtml, bearerMatches, categoryIndex, isRecentDate, isSlotHour, localDate, safeSourceUrl, storyKey } from '../lib/editorial-policy.mjs'
-import { generateArticle } from '../lib/editorial-ai.ts'
+import { DEFAULT_GEMINI_MODEL, editorialModelName, generateArticle } from '../lib/editorial-ai.ts'
 import { readFileSync } from 'node:fs'
 
 test('dois disparos diários correspondem a 09h e 18h de Brasília', () => {
@@ -46,45 +46,101 @@ test('deduplicação normaliza acentos e pontuação; datas futuras e impossíve
   assert.equal(isRecentDate('2025-11-01', new Date('2026-11-01T12:00:00Z')), false)
 })
 
-function response(text, sources = []) {
-  return new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text, annotations: sources.map((source) => ({ type: 'url_citation', ...source })) }] }] }), { status: 200 })
+test('modelo Gemini usa padrão seguro e rejeita nomes inválidos na variável de ambiente', () => {
+  const previous = process.env.GEMINI_EDITORIAL_MODEL
+  try {
+    delete process.env.GEMINI_EDITORIAL_MODEL
+    assert.equal(editorialModelName(), DEFAULT_GEMINI_MODEL)
+    process.env.GEMINI_EDITORIAL_MODEL = 'gemini-3.8-flash'
+    assert.equal(editorialModelName(), 'gemini-3.8-flash')
+    process.env.GEMINI_EDITORIAL_MODEL = '../evil/path?x=1'
+    assert.equal(editorialModelName(), DEFAULT_GEMINI_MODEL)
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_EDITORIAL_MODEL
+    else process.env.GEMINI_EDITORIAL_MODEL = previous
+  }
+})
+
+function geminiResponse(text, { sources = [], finishReason = 'STOP', includeThought = false, blockReason } = {}) {
+  const parts = includeThought ? [{ thought: true, text: 'raciocinio interno nao-json' }, { text }] : [{ text }]
+  return new Response(JSON.stringify({
+    ...(blockReason ? { promptFeedback: { blockReason } } : {}),
+    candidates: blockReason ? [] : [{
+      finishReason,
+      content: { parts },
+      ...(sources.length ? {
+        groundingMetadata: {
+          groundingChunks: sources.map((source) => ({ web: { uri: source.url, title: source.title } })),
+        },
+      } : {}),
+    }],
+  }), { status: 200 })
 }
 
 function draft(overrides = {}) {
-  return { publishable: true, reason: '', title: 'Uma notícia confirmada', news_date: localDate(), source_id: 0,
+  return {
+    publishable: true, reason: '', title: 'Uma notícia confirmada', news_date: localDate(), source_id: 0,
     excerpt: 'Resumo', meta_description: 'Descrição', tags: ['Games'],
-    paragraphs: Array.from({ length: 4 }, () => ({ heading: '', text: 'palavra '.repeat(100).trim(), source_ids: [0] })), ...overrides }
+    paragraphs: Array.from({ length: 4 }, () => ({ heading: '', text: 'palavra '.repeat(100).trim(), source_ids: [0] })),
+    ...overrides,
+  }
 }
 
-test('geração pesquisa antes de escrever, mantém citações e não publica no banco', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+test('geração Gemini pesquisa com Google Search, ignora partes de pensamento e mantém citações', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.ok(String(url).startsWith('https://generativelanguage.googleapis.com/v1beta/models/'))
+    assert.ok(String(url).endsWith(':generateContent'))
+    assert.equal(options.headers['x-goog-api-key'], 'test-key-not-real')
     const body = JSON.parse(options.body)
-    if (body.tools) return response('Anúncio oficial de hoje.', [{ url: 'https://example.com/anuncio', title: 'Fonte oficial' }])
-    return response(JSON.stringify(draft()))
+    if (body.tools) {
+      assert.deepEqual(body.tools, [{ google_search: {} }])
+      return geminiResponse('Anúncio oficial de hoje.', {
+        sources: [{ url: 'https://example.com/anuncio', title: 'Fonte oficial' }],
+        includeThought: true,
+      })
+    }
+    assert.equal(body.generationConfig.responseMimeType, 'application/json')
+    assert.ok(body.generationConfig.responseJsonSchema)
+    return geminiResponse(JSON.stringify(draft()), { includeThought: true })
   })
-  const previous = process.env.OPENAI_API_KEY
-  process.env.OPENAI_API_KEY = 'test-key-not-real'
+  const previous = process.env.GEMINI_API_KEY
+  process.env.GEMINI_API_KEY = 'test-key-not-real'
   try {
     const article = await generateArticle({ title: 'Teste', categoryName: 'Games', automatic: true })
     assert.ok(article.content.includes('https://example.com/anuncio'))
     assert.equal(article.sourceUrl, 'https://example.com/anuncio')
     assert.equal(globalThis.fetch.mock.calls.length, 2)
-    assert.equal(JSON.parse(globalThis.fetch.mock.calls[0].arguments[1].body).tool_choice, 'required')
-  } finally { if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous }
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY
+    else process.env.GEMINI_API_KEY = previous
+  }
 })
 
-test('sem fontes, sem crédito ou notícia recusada não produz artigo', async (t) => {
-  const previous = process.env.OPENAI_API_KEY
-  process.env.OPENAI_API_KEY = 'test-key-not-real'
+test('sem fontes, sem cota, bloqueio de segurança ou notícia recusada não produz artigo', async (t) => {
+  const previous = process.env.GEMINI_API_KEY
+  process.env.GEMINI_API_KEY = 'test-key-not-real'
   try {
-    t.mock.method(globalThis, 'fetch', async () => response('Texto sem fontes.'))
+    t.mock.method(globalThis, 'fetch', async () => geminiResponse('Texto sem fontes.'))
     await assert.rejects(generateArticle({ categoryName: 'Games' }), { code: 'NO_VERIFIED_SOURCES' })
     globalThis.fetch.mock.restore()
+
     t.mock.method(globalThis, 'fetch', async () => new Response('corpo privado do provedor', { status: 429 }))
     await assert.rejects(generateArticle({ categoryName: 'Games' }), { code: 'AI_LIMIT_REACHED' })
     globalThis.fetch.mock.restore()
+
+    t.mock.method(globalThis, 'fetch', async () => geminiResponse('', { blockReason: 'SAFETY' }))
+    await assert.rejects(generateArticle({ categoryName: 'Games' }), { code: 'AI_INCOMPLETE' })
+    globalThis.fetch.mock.restore()
+
     let count = 0
-    t.mock.method(globalThis, 'fetch', async () => ++count === 1 ? response('Sem notícia.', [{ url: 'https://example.com/source', title: 'Fonte' }]) : response(JSON.stringify(draft({ publishable: false, paragraphs: [] }))))
+    t.mock.method(globalThis, 'fetch', async () => (
+      ++count === 1
+        ? geminiResponse('Sem notícia.', { sources: [{ url: 'https://example.com/source', title: 'Fonte' }] })
+        : geminiResponse(JSON.stringify(draft({ publishable: false, paragraphs: [] })))
+    ))
     await assert.rejects(generateArticle({ categoryName: 'Games', automatic: true }), { code: 'NO_VERIFIED_STORY' })
-  } finally { if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous }
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY
+    else process.env.GEMINI_API_KEY = previous
+  }
 })

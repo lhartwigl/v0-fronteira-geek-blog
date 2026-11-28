@@ -31,6 +31,6 @@ O acesso publico permite baixar o projeto, mas enviar exige login e permissao de
 
 O trabalho de automacao esta salvo na ramificacao local **feature/automacao-editorial**. Ela inclui o botao com pesquisa de fontes, os agendamentos de 09h e 18h e o documento AUTOMACAO.md. A automacao permanece desativada e nao foi publicada.
 
-A ramificacao **main** fica dedicada ao sistema atual e as mudancas estruturais. Nao e necessario configurar a API da OpenAI para editar o layout, escrever e publicar manualmente pelo painel.
+A ramificacao **main** fica dedicada ao sistema atual e as mudancas estruturais. Nao e necessario configurar a API do Gemini para editar o layout, escrever e publicar manualmente pelo painel.
 
 Quando retomarmos a automacao, incorporaremos as mudancas estruturais feitas nesse intervalo e concluiremos as configuracoes pendentes antes da ativacao. Nao e preciso trocar de ramificacao agora.
