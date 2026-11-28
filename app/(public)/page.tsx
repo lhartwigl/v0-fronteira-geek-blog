@@ -1,40 +1,13 @@
 import { getDb } from "@/lib/db"
-import { HeroPost, type HeroPostProps } from "@/components/hero-post"
+import { HeroCarousel, type CarouselPost } from "@/components/hero-carousel"
 import { PostCard } from "@/components/post-card"
 import { LatestSidebar } from "@/components/latest-sidebar"
 import { NewsletterForm } from "@/components/newsletter-form"
 
 export const dynamic = "force-dynamic"
 
-async function getFeaturedPost() {
+async function getPublishedPosts() {
   const sql = getDb()
-  const posts = await sql`
-    SELECT p.*, c.name as category_name, c.slug as category_slug,
-           u.name as author_name, u.avatar_url as author_avatar
-    FROM posts p
-    LEFT JOIN categories c ON p.category_id = c.id
-    LEFT JOIN users u ON p.author_id = u.id
-    WHERE p.status = 'published' AND p.featured = true
-    ORDER BY p.created_at DESC
-    LIMIT 1
-  `
-  return (posts[0] as HeroPostProps["post"] | undefined) || null
-}
-
-async function getRecentPosts(excludeId?: number) {
-  const sql = getDb()
-  if (excludeId) {
-    return sql`
-      SELECT p.*, c.name as category_name, c.slug as category_slug,
-             u.name as author_name, u.avatar_url as author_avatar
-      FROM posts p
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN users u ON p.author_id = u.id
-      WHERE p.status = 'published' AND p.id != ${excludeId}
-      ORDER BY p.created_at DESC
-      LIMIT 12
-    `
-  }
   return sql`
     SELECT p.*, c.name as category_name, c.slug as category_slug,
            u.name as author_name, u.avatar_url as author_avatar
@@ -43,29 +16,34 @@ async function getRecentPosts(excludeId?: number) {
     LEFT JOIN users u ON p.author_id = u.id
     WHERE p.status = 'published'
     ORDER BY p.created_at DESC
-    LIMIT 12
+    LIMIT 16
   `
 }
 
-async function getLatestPosts() {
-  const sql = getDb()
-  return sql`
-    SELECT id, title, slug, thumbnail_url, created_at
-    FROM posts
-    WHERE status = 'published'
-    ORDER BY created_at DESC
-    LIMIT 8
-  `
+function toCarouselPost(row: Record<string, unknown>): CarouselPost {
+  return {
+    id: Number(row.id),
+    title: String(row.title || ""),
+    slug: String(row.slug || ""),
+    excerpt: row.excerpt ? String(row.excerpt) : null,
+    hero_image_url: row.hero_image_url ? String(row.hero_image_url) : null,
+    thumbnail_url: row.thumbnail_url ? String(row.thumbnail_url) : null,
+    category_name: row.category_name ? String(row.category_name) : null,
+    category_slug: row.category_slug ? String(row.category_slug) : null,
+    reading_time: Number(row.reading_time || 1),
+    created_at: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at || ""),
+    author_name: row.author_name ? String(row.author_name) : null,
+    author_avatar: row.author_avatar ? String(row.author_avatar) : null,
+  }
 }
 
 export default async function HomePage() {
-  const [featured, latest] = await Promise.all([
-    getFeaturedPost(),
-    getLatestPosts(),
-  ])
-  const posts = await getRecentPosts(featured?.id)
+  const allPosts = await getPublishedPosts()
+  const carouselPosts = allPosts.slice(0, 4).map((post) => toCarouselPost(post as Record<string, unknown>))
+  const gridPosts = allPosts.length > 4 ? allPosts.slice(4, 16) : allPosts
+  const latest = allPosts.slice(0, 8)
 
-  const hasPosts = featured || posts.length > 0
+  const hasPosts = allPosts.length > 0
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
@@ -82,22 +60,22 @@ export default async function HomePage() {
 
       {hasPosts && (
         <>
-          {featured && (
+          {carouselPosts.length > 0 && (
             <section className="mb-10">
-              <HeroPost post={featured} />
+              <HeroCarousel posts={carouselPosts} />
             </section>
           )}
 
           <div className="flex flex-col lg:flex-row gap-8">
             <div className="flex-1 min-w-0">
-              {posts.length > 0 && (
+              {gridPosts.length > 0 && (
                 <section>
                   <h2 className="font-heading text-xl font-bold text-foreground mb-6 flex items-center gap-2">
                     <span className="w-1 h-6 bg-accent rounded-full" aria-hidden="true" />
                     Posts Recentes
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {posts.map((post: Record<string, unknown>) => (
+                    {gridPosts.map((post: Record<string, unknown>) => (
                       <PostCard key={post.id as number} post={post as never} />
                     ))}
                   </div>
