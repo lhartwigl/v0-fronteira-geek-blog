@@ -113,4 +113,32 @@ test('rotas administrativas rejeitam IDs e páginas inválidas com 400 sem consu
   assert.equal(uploadRes.status, 400)
   assert.equal(blobCalls, 0)
   assert.equal(dbCalls, 0)
+
+  const categoriesRoute = loadTs('../app/api/admin/categories/route.ts', {
+    '@/lib/db': dbStub,
+    '@/lib/access': authStub,
+    '@/lib/slugify': { slugify: (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '') },
+  })
+  const invalidCatJson = await categoriesRoute.POST(new Request('http://127.0.0.1:3001/api/admin/categories', { method: 'POST', body: '{invalid' }))
+  assert.equal(invalidCatJson.status, 400)
+  const emptySlugCat = await categoriesRoute.POST(new Request('http://127.0.0.1:3001/api/admin/categories', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '!!!' }) }))
+  assert.equal(emptySlugCat.status, 400)
+
+  const profileRoute = loadTs('../app/api/admin/profile/route.ts', {
+    '@/lib/db': dbStub,
+    '@/lib/access': authStub,
+  })
+  const badAvatar = await profileRoute.PUT(new Request('http://127.0.0.1:3001/api/admin/profile', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Editor', avatar_url: 'https://not a valid url' }),
+  }))
+  assert.equal(badAvatar.status, 400)
+  const credsAvatar = await profileRoute.PUT(new Request('http://127.0.0.1:3001/api/admin/profile', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Editor', avatar_url: 'https://user:pass@example.com/a.png' }),
+  }))
+  assert.equal(credsAvatar.status, 400)
+  assert.equal(dbCalls, 0)
 })

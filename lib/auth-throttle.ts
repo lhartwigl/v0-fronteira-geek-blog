@@ -20,6 +20,9 @@ export async function consumePublicAttempt(request: Request, scope: string, limi
       attempts = CASE WHEN auth_rate_limits.resets_at <= NOW() THEN 1 ELSE auth_rate_limits.attempts + 1 END,
       resets_at = CASE WHEN auth_rate_limits.resets_at <= NOW() THEN NOW() + INTERVAL '15 minutes' ELSE auth_rate_limits.resets_at END
     RETURNING attempts`
+  if (Math.random() < 0.02) {
+    await sql`DELETE FROM auth_rate_limits WHERE resets_at < NOW() - INTERVAL '1 day'`.catch(() => {})
+  }
   return rows[0].attempts <= limit
 }
 

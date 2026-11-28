@@ -1,13 +1,16 @@
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { securityHeaders } from './lib/security-headers.mjs'
+import { securityHeaders, strictTransportSecurity } from './lib/security-headers.mjs'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
+    const commonHeaders = process.env.NODE_ENV === 'development'
+      ? securityHeaders
+      : [...securityHeaders, strictTransportSecurity]
     return [
-      { source: '/:path*', headers: securityHeaders },
+      { source: '/:path*', headers: commonHeaders },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     ]

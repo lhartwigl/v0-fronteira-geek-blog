@@ -27,6 +27,7 @@ test('APIs privadas não podem ser armazenadas em cache; imagens ficam limitadas
   const common = headers.find(value => value.source === '/:path*').headers
   assert.ok(common.some(value => value.key === 'X-Content-Type-Options' && value.value === 'nosniff'))
   assert.ok(common.some(value => value.key === 'X-Frame-Options' && value.value === 'DENY'))
+  assert.ok(common.some(value => value.key === 'Strict-Transport-Security' && value.value.includes('max-age=31536000')))
   assert.ok(headers.find(value => value.source === '/api/:path*').headers.some(value => value.key === 'Cache-Control' && value.value.includes('no-store')))
   assert.equal(config.images.dangerouslyAllowLocalIP, false)
   assert.equal(config.images.dangerouslyAllowSVG, false)

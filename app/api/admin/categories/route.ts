@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getDb } from '@/lib/db'
 import { authenticated } from '@/lib/access'
 import { slugify } from '@/lib/slugify'
+
+const categoryInput = z.object({
+  name: z.string().trim().min(1).max(100),
+})
 
 export async function GET(request: Request) {
   const session = await authenticated(request)
@@ -16,22 +21,31 @@ export async function POST(request: Request) {
   if (session instanceof Response) return session
 
   try {
-    const { name } = await request.json()
-    if (!name) {
-      return NextResponse.json({ error: 'Name is required' }, { status: 400 })
+    const rawBody = await request.json().catch(() => null)
+    const parsed = categoryInput.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Informe um nome de categoria válido (até 100 caracteres).' }, { status: 400 })
     }
 
-    const slug = slugify(name)
+    const { name } = parsed.data
+    const slug = slugify(name).slice(0, 100)
+    if (!slug) {
+      return NextResponse.json({ error: 'O nome da categoria precisa conter letras ou números.' }, { status: 400 })
+    }
+
     const sql = getDb()
     const result = await sql`
       INSERT INTO categories (name, slug) VALUES (${name}, ${slug})
-      ON CONFLICT (slug) DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING *
     `
+    if (!result.length) {
+      return NextResponse.json({ error: 'Já existe uma categoria com esse nome ou slug.' }, { status: 409 })
+    }
 
-    return NextResponse.json({ category: result[0] })
+    return NextResponse.json({ category: result[0] }, { status: 201 })
   } catch (error) {
     console.error('Create category error:', error)
-    return NextResponse.json({ error: 'Failed to create category' }, { status: 500 })
+    return NextResponse.json({ error: 'Não foi possível criar a categoria.' }, { status: 500 })
   }
 }
