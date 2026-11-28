@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { Menu, X, Search } from "lucide-react"
+import { Mail, Menu, X, Search } from "lucide-react"
 import { Brand } from './brand'
+import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/site-info"
 
 const categories = [
   { name: "Destaques", slug: "trending" },
@@ -14,6 +15,12 @@ const categories = [
   { name: "Star Wars", slug: "star-wars" },
   { name: "RPG", slug: "rpg" },
   { name: "Tecnologia", slug: "tech" },
+]
+
+const institutionalLinks = [
+  { name: "Sobre", href: "/sobre" },
+  { name: "Autores", href: "/autor" },
+  { name: "Contato", href: "/contato" },
 ]
 
 export function SiteHeader() {
@@ -45,10 +52,18 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <a
+            href={CONTACT_MAILTO}
+            title={`Fale conosco: ${CONTACT_EMAIL}`}
+            aria-label={`Fale conosco por e-mail: ${CONTACT_EMAIL}`}
+            className="flex min-h-11 min-w-11 items-center justify-center p-2 text-muted-foreground hover:text-primary transition-colors rounded-md"
+          >
+            <Mail className="h-5 w-5" />
+          </a>
           <Link
             href="/search"
-            className="flex min-h-11 min-w-11 items-center justify-center p-2 text-muted-foreground hover:text-foreground transition-colors"
+            className="flex min-h-11 min-w-11 items-center justify-center p-2 text-muted-foreground hover:text-foreground transition-colors rounded-md"
             aria-label="Buscar"
           >
             <Search className="h-5 w-5" />
@@ -57,7 +72,7 @@ export function SiteHeader() {
             type="button"
             className="lg:hidden flex min-h-11 min-w-11 items-center justify-center p-2 text-muted-foreground hover:text-foreground"
             onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label="Alternar navegacao"
+            aria-label="Alternar navegação"
             aria-expanded={mobileOpen}
             aria-controls="mobile-site-navigation"
           >
@@ -80,6 +95,26 @@ export function SiteHeader() {
               </Link>
             ))}
           </nav>
+          <div className="mt-3 pt-3 border-t border-border flex flex-col gap-1">
+            {institutionalLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex min-h-11 items-center px-3 py-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors rounded-md"
+                onClick={() => setMobileOpen(false)}
+              >
+                {item.name}
+              </Link>
+            ))}
+            <a
+              href={CONTACT_MAILTO}
+              className="flex min-h-11 items-center gap-2 px-3 py-2 text-sm font-medium text-primary hover:underline break-all"
+              onClick={() => setMobileOpen(false)}
+            >
+              <Mail className="h-4 w-4 shrink-0" />
+              {CONTACT_EMAIL}
+            </a>
+          </div>
         </div>
       )}
     </header>

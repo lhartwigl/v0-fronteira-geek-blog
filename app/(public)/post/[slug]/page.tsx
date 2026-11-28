@@ -3,12 +3,13 @@ import { getDb } from "@/lib/db"
 import { notFound } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
-import { Clock, ArrowLeft } from "lucide-react"
+import { Clock, ArrowLeft, ArrowRight, Mail } from "lucide-react"
 import { timeAgo } from "@/lib/format"
 import { PostCard } from "@/components/post-card"
 import { TrackClick } from "@/components/track-click"
 import type { Metadata } from "next"
 import { cleanContent } from "@/lib/content-security"
+import { CONTACT_EMAIL, CONTACT_MAILTO, editorialRoleLabel, SITE_NAME } from "@/lib/site-info"
 
 export const dynamic = "force-dynamic"
 
@@ -20,7 +21,7 @@ const getPublishedPost = cache(async (slug: string) => {
   const sql = getDb()
   const posts = await sql`
     SELECT p.*, c.name as category_name, c.slug as category_slug,
-           u.name as author_name, u.avatar_url as author_avatar, u.bio as author_bio
+           u.name as author_name, u.avatar_url as author_avatar, u.bio as author_bio, u.role as author_role
     FROM posts p
     LEFT JOIN categories c ON p.category_id = c.id
     LEFT JOIN users u ON p.author_id = u.id
@@ -62,6 +63,8 @@ export default async function PostPage({ params }: Props) {
   `
 
   const imageUrl = (post.hero_image_url || post.thumbnail_url) as string | null
+  const authorId = post.author_id ? Number(post.author_id) : null
+  const authorHref = authorId ? `/autor/${authorId}` : "/autor"
 
   return (
     <article className="mx-auto max-w-4xl px-4 py-8">
@@ -93,19 +96,23 @@ export default async function PostPage({ params }: Props) {
       <div className="flex items-center gap-4 mb-8">
         {post.author_name && (
           <div className="flex items-center gap-3">
-            {post.author_avatar ? (
-              <img
-                src={post.author_avatar as string}
-                alt={post.author_name as string}
-                className="h-10 w-10 rounded-full object-cover border border-border"
-              />
-            ) : (
-              <div className="h-10 w-10 rounded-full bg-secondary border border-border flex items-center justify-center text-sm font-bold text-muted-foreground">
-                {(post.author_name as string).charAt(0).toUpperCase()}
-              </div>
-            )}
+            <Link href={authorHref} className="shrink-0">
+              {post.author_avatar ? (
+                <img
+                  src={post.author_avatar as string}
+                  alt={post.author_name as string}
+                  className="h-10 w-10 rounded-full object-cover border border-border"
+                />
+              ) : (
+                <div className="h-10 w-10 rounded-full bg-secondary border border-border flex items-center justify-center text-sm font-bold text-muted-foreground">
+                  {(post.author_name as string).charAt(0).toUpperCase()}
+                </div>
+              )}
+            </Link>
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-foreground">{post.author_name as string}</span>
+              <Link href={authorHref} className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+                {post.author_name as string}
+              </Link>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
@@ -153,6 +160,57 @@ export default async function PostPage({ params }: Props) {
           [&_u]:underline [&_u]:decoration-primary/50"
         dangerouslySetInnerHTML={{ __html: cleanContent((post.content as string) || '') }}
       />
+
+      {post.author_name && (
+        <section
+          aria-label="Sobre o autor"
+          className="mt-10 rounded-lg border border-border bg-card p-6 flex flex-col sm:flex-row items-start gap-4"
+        >
+          <Link href={authorHref} className="shrink-0">
+            {post.author_avatar ? (
+              <img
+                src={post.author_avatar as string}
+                alt={post.author_name as string}
+                className="h-14 w-14 rounded-full object-cover border border-border"
+              />
+            ) : (
+              <div className="h-14 w-14 rounded-full bg-secondary border border-border flex items-center justify-center text-lg font-bold text-muted-foreground">
+                {(post.author_name as string).charAt(0).toUpperCase()}
+              </div>
+            )}
+          </Link>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                Sobre o autor · {editorialRoleLabel(post.author_role as string | undefined)}
+              </span>
+            </div>
+            <h2 className="font-heading text-lg font-bold text-foreground">
+              <Link href={authorHref} className="hover:text-primary transition-colors">
+                {post.author_name as string}
+              </Link>
+            </h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {(post.author_bio as string | null)?.trim() ||
+                `${post.author_name as string} integra a redação do ${SITE_NAME}, cobrindo novidades de anime, games, quadrinhos e tecnologia.`}
+            </p>
+            <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
+              <Link href={authorHref} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                Ver todas as matérias
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href={CONTACT_MAILTO}
+                className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
+                title={`Reportar correção ou falar com a redação: ${CONTACT_EMAIL}`}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Reportar correção
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
 
       {(post.tags as string[])?.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-8 pt-8 border-t border-border">

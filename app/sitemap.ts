@@ -8,9 +8,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
   const sql = getDb()
 
-  const [posts, categories] = await Promise.all([
+  const [posts, categories, authors] = await Promise.all([
     sql`SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY updated_at DESC`,
     sql`SELECT slug FROM categories`,
+    sql`
+      SELECT id, updated_at FROM users
+      WHERE role IN ('ADMIN', 'AUTHOR')
+         OR EXISTS (SELECT 1 FROM posts pub WHERE pub.author_id = users.id AND pub.status = 'published')
+      ORDER BY id ASC
+    `,
   ])
 
   const postUrls = posts.map((post: Record<string, unknown>) => ({
@@ -26,13 +32,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
+  const authorUrls = authors.map((author: Record<string, unknown>) => ({
+    url: `${baseUrl}/autor/${author.id}`,
+    lastModified: author.updated_at ? new Date(author.updated_at as string) : undefined,
+    changeFrequency: 'weekly' as const,
+    priority: 0.5,
+  }))
+
   return [
     {
       url: baseUrl,
       changeFrequency: 'daily',
       priority: 1,
     },
+    {
+      url: `${baseUrl}/sobre`,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/autor`,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/contato`,
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
     ...categoryUrls,
+    ...authorUrls,
     ...postUrls,
   ]
 }
