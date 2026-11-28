@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { getDb } from "@/lib/db"
 import { notFound } from "next/navigation"
 import Image from "next/image"
@@ -15,17 +16,23 @@ interface Props {
   params: Promise<{ slug: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params
+const getPublishedPost = cache(async (slug: string) => {
   const sql = getDb()
   const posts = await sql`
-    SELECT p.*, c.name as category_name
+    SELECT p.*, c.name as category_name, c.slug as category_slug,
+           u.name as author_name, u.avatar_url as author_avatar, u.bio as author_bio
     FROM posts p
     LEFT JOIN categories c ON p.category_id = c.id
+    LEFT JOIN users u ON p.author_id = u.id
     WHERE p.slug = ${slug} AND p.status = 'published'
   `
-  const post = posts[0]
-  if (!post) return { title: "Post Nao Encontrado" }
+  return posts[0] || null
+})
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const post = await getPublishedPost(slug)
+  if (!post) return { title: "Post Não Encontrado" }
   return {
     title: post.title as string,
     description: (post.meta_description || post.excerpt || "") as string,
@@ -39,20 +46,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PostPage({ params }: Props) {
   const { slug } = await params
-  const sql = getDb()
-
-  const posts = await sql`
-    SELECT p.*, c.name as category_name, c.slug as category_slug,
-           u.name as author_name, u.avatar_url as author_avatar, u.bio as author_bio
-    FROM posts p
-    LEFT JOIN categories c ON p.category_id = c.id
-    LEFT JOIN users u ON p.author_id = u.id
-    WHERE p.slug = ${slug} AND p.status = 'published'
-  `
-
-  const post = posts[0]
+  const post = await getPublishedPost(slug)
   if (!post) notFound()
 
+  const sql = getDb()
   const related = await sql`
     SELECT p.*, c.name as category_name, c.slug as category_slug
     FROM posts p
@@ -75,7 +72,7 @@ export default async function PostPage({ params }: Props) {
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Voltar ao Inicio
+          Voltar ao Início
         </Link>
 
         {post.category_name && (

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getDb } from '@/lib/db'
+import { escapeLikePattern } from '@/lib/request-validation.mjs'
 import { z } from 'zod'
 
 const pagination = z.object({
@@ -23,52 +24,59 @@ export async function GET(request: Request) {
     let countResult
 
     if (search) {
-      posts = await sql`
-        SELECT p.*, c.name as category_name, c.slug as category_slug,
-               u.name as author_name, u.avatar_url as author_avatar
-        FROM posts p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN users u ON p.author_id = u.id
-        WHERE p.status = 'published'
-          AND (p.title ILIKE ${'%' + search + '%'} OR p.content ILIKE ${'%' + search + '%'})
-        ORDER BY p.created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `
-      countResult = await sql`
-        SELECT COUNT(*) as total FROM posts
-        WHERE status = 'published'
-          AND (title ILIKE ${'%' + search + '%'} OR content ILIKE ${'%' + search + '%'})
-      `
+      const pattern = `%${escapeLikePattern(search)}%`
+      ;[posts, countResult] = await Promise.all([
+        sql`
+          SELECT p.*, c.name as category_name, c.slug as category_slug,
+                 u.name as author_name, u.avatar_url as author_avatar
+          FROM posts p
+          LEFT JOIN categories c ON p.category_id = c.id
+          LEFT JOIN users u ON p.author_id = u.id
+          WHERE p.status = 'published'
+            AND (p.title ILIKE ${pattern} ESCAPE '\\' OR p.content ILIKE ${pattern} ESCAPE '\\')
+          ORDER BY p.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}
+        `,
+        sql`
+          SELECT COUNT(*) as total FROM posts
+          WHERE status = 'published'
+            AND (title ILIKE ${pattern} ESCAPE '\\' OR content ILIKE ${pattern} ESCAPE '\\')
+        `,
+      ])
     } else if (category) {
-      posts = await sql`
-        SELECT p.*, c.name as category_name, c.slug as category_slug,
-               u.name as author_name, u.avatar_url as author_avatar
-        FROM posts p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN users u ON p.author_id = u.id
-        WHERE p.status = 'published' AND c.slug = ${category}
-        ORDER BY p.created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `
-      countResult = await sql`
-        SELECT COUNT(*) as total FROM posts p
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.status = 'published' AND c.slug = ${category}
-      `
+      ;[posts, countResult] = await Promise.all([
+        sql`
+          SELECT p.*, c.name as category_name, c.slug as category_slug,
+                 u.name as author_name, u.avatar_url as author_avatar
+          FROM posts p
+          LEFT JOIN categories c ON p.category_id = c.id
+          LEFT JOIN users u ON p.author_id = u.id
+          WHERE p.status = 'published' AND c.slug = ${category}
+          ORDER BY p.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}
+        `,
+        sql`
+          SELECT COUNT(*) as total FROM posts p
+          LEFT JOIN categories c ON p.category_id = c.id
+          WHERE p.status = 'published' AND c.slug = ${category}
+        `,
+      ])
     } else {
-      posts = await sql`
-        SELECT p.*, c.name as category_name, c.slug as category_slug,
-               u.name as author_name, u.avatar_url as author_avatar
-        FROM posts p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN users u ON p.author_id = u.id
-        WHERE p.status = 'published'
-        ORDER BY p.created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `
-      countResult = await sql`
-        SELECT COUNT(*) as total FROM posts WHERE status = 'published'
-      `
+      ;[posts, countResult] = await Promise.all([
+        sql`
+          SELECT p.*, c.name as category_name, c.slug as category_slug,
+                 u.name as author_name, u.avatar_url as author_avatar
+          FROM posts p
+          LEFT JOIN categories c ON p.category_id = c.id
+          LEFT JOIN users u ON p.author_id = u.id
+          WHERE p.status = 'published'
+          ORDER BY p.created_at DESC
+          LIMIT ${limit} OFFSET ${offset}
+        `,
+        sql`
+          SELECT COUNT(*) as total FROM posts WHERE status = 'published'
+        `,
+      ])
     }
 
     const total = Number(countResult[0]?.total || 0)
@@ -84,6 +92,6 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('Posts API error:', error)
-    return NextResponse.json({ error: 'Failed to fetch posts' }, { status: 500 })
+    return NextResponse.json({ error: 'Não foi possível carregar as matérias.' }, { status: 500 })
   }
 }

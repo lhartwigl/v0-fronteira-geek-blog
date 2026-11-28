@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { getDb } from "@/lib/db"
 import { PostCard } from "@/components/post-card"
 import { LatestSidebar } from "@/components/latest-sidebar"
@@ -11,42 +12,45 @@ interface Props {
   params: Promise<{ slug: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params
+const getCategoryBySlug = cache(async (slug: string) => {
   const sql = getDb()
   const cats = await sql`SELECT * FROM categories WHERE slug = ${slug}`
-  const category = cats[0]
-  if (!category) return { title: "Categoria Nao Encontrada" }
+  return cats[0] || null
+})
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params
+  const category = await getCategoryBySlug(slug)
+  if (!category) return { title: "Categoria Não Encontrada" }
   return {
-    title: `Noticias de ${category.name}`,
-    description: `Ultimas noticias e artigos sobre ${category.name} no Fronteira Geek.`,
+    title: `Notícias de ${category.name}`,
+    description: `Últimas notícias e artigos sobre ${category.name} no Fronteira Geek.`,
   }
 }
 
 export default async function CategoryPage({ params }: Props) {
   const { slug } = await params
-  const sql = getDb()
-
-  const cats = await sql`SELECT * FROM categories WHERE slug = ${slug}`
-  const category = cats[0]
+  const category = await getCategoryBySlug(slug)
   if (!category) notFound()
 
-  const posts = await sql`
-    SELECT p.*, c.name as category_name, c.slug as category_slug
-    FROM posts p
-    LEFT JOIN categories c ON p.category_id = c.id
-    WHERE p.status = 'published' AND c.slug = ${slug}
-    ORDER BY p.created_at DESC
-    LIMIT 24
-  `
-
-  const latest = await sql`
-    SELECT id, title, slug, thumbnail_url, created_at
-    FROM posts
-    WHERE status = 'published'
-    ORDER BY created_at DESC
-    LIMIT 8
-  `
+  const sql = getDb()
+  const [posts, latest] = await Promise.all([
+    sql`
+      SELECT p.*, c.name as category_name, c.slug as category_slug
+      FROM posts p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.status = 'published' AND c.slug = ${slug}
+      ORDER BY p.created_at DESC
+      LIMIT 24
+    `,
+    sql`
+      SELECT id, title, slug, thumbnail_url, created_at
+      FROM posts
+      WHERE status = 'published'
+      ORDER BY created_at DESC
+      LIMIT 8
+    `,
+  ])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">

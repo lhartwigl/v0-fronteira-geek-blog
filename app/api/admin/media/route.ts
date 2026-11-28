@@ -2,42 +2,51 @@ import { NextResponse, type NextRequest } from "next/server"
 import { del } from "@vercel/blob"
 import { authenticated } from '@/lib/access'
 import { getDb } from "@/lib/db"
+import { escapeLikePattern, parsePositivePage } from "@/lib/request-validation.mjs"
 
 export async function GET(request: NextRequest) {
   const session = await authenticated(request, false)
   if (session instanceof Response) return session
 
-  const sql = getDb()
   const { searchParams } = new URL(request.url)
-  const search = searchParams.get("search") || ""
-  const page = parseInt(searchParams.get("page") || "1", 10)
+  const search = (searchParams.get("search") || "").trim().slice(0, 200)
+  const page = parsePositivePage(searchParams.get("page"))
+  if (page === null) {
+    return NextResponse.json({ error: "Parâmetro de página inválido." }, { status: 400 })
+  }
   const limit = 24
   const offset = (page - 1) * limit
 
   try {
+    const sql = getDb()
     let media
     let countResult
     if (search) {
-      media = await sql`
-        SELECT id, url, filename, mimetype, size, created_at
-        FROM media
-        WHERE filename ILIKE ${"%" + search + "%"} AND (${session.role} = 'ADMIN' OR uploaded_by = ${session.userId})
-        ORDER BY created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `
-      countResult = await sql`
-        SELECT COUNT(*)::int as total FROM media
-        WHERE filename ILIKE ${"%" + search + "%"} AND (${session.role} = 'ADMIN' OR uploaded_by = ${session.userId})
-      `
+      const pattern = `%${escapeLikePattern(search)}%`
+      ;[media, countResult] = await Promise.all([
+        sql`
+          SELECT id, url, filename, mimetype, size, created_at
+          FROM media
+          WHERE filename ILIKE ${pattern} ESCAPE '\\' AND (${session.role} = 'ADMIN' OR uploaded_by = ${session.userId})
+          ORDER BY created_at DESC
+          LIMIT ${limit} OFFSET ${offset}
+        `,
+        sql`
+          SELECT COUNT(*)::int as total FROM media
+          WHERE filename ILIKE ${pattern} ESCAPE '\\' AND (${session.role} = 'ADMIN' OR uploaded_by = ${session.userId})
+        `,
+      ])
     } else {
-      media = await sql`
-        SELECT id, url, filename, mimetype, size, created_at
-        FROM media
-        WHERE ${session.role} = 'ADMIN' OR uploaded_by = ${session.userId}
-        ORDER BY created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `
-      countResult = await sql`SELECT COUNT(*)::int as total FROM media WHERE ${session.role} = 'ADMIN' OR uploaded_by = ${session.userId}`
+      ;[media, countResult] = await Promise.all([
+        sql`
+          SELECT id, url, filename, mimetype, size, created_at
+          FROM media
+          WHERE ${session.role} = 'ADMIN' OR uploaded_by = ${session.userId}
+          ORDER BY created_at DESC
+          LIMIT ${limit} OFFSET ${offset}
+        `,
+        sql`SELECT COUNT(*)::int as total FROM media WHERE ${session.role} = 'ADMIN' OR uploaded_by = ${session.userId}`,
+      ])
     }
 
     return NextResponse.json({
@@ -48,7 +57,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error("Media list error:", error)
-    return NextResponse.json({ error: "Failed to list media" }, { status: 500 })
+    return NextResponse.json({ error: "Não foi possível listar os arquivos." }, { status: 500 })
   }
 }
 
@@ -57,9 +66,10 @@ export async function DELETE(request: NextRequest) {
   if (session instanceof Response) return session
 
   try {
-    const { id } = await request.json()
+    const body = await request.json().catch(() => null)
+    const id = body?.id
     if (!Number.isSafeInteger(id) || id < 1) {
-      return NextResponse.json({ error: "Missing id or url" }, { status: 400 })
+      return NextResponse.json({ error: "Informe um identificador de arquivo válido." }, { status: 400 })
     }
 
     const sql = getDb()
@@ -74,6 +84,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Media delete error:", error)
-    return NextResponse.json({ error: "Failed to delete media" }, { status: 500 })
+    return NextResponse.json({ error: "Não foi possível excluir o arquivo." }, { status: 500 })
   }
 }

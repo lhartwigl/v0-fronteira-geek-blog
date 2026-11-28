@@ -2,6 +2,7 @@ import { put } from '@vercel/blob'
 import { NextResponse, type NextRequest } from 'next/server'
 import { authenticated } from '@/lib/access'
 import { getDb } from '@/lib/db'
+import { validateImageUpload } from '@/lib/upload-security.mjs'
 
 export async function POST(request: NextRequest) {
   const session = await authenticated(request, false)
@@ -9,34 +10,38 @@ export async function POST(request: NextRequest) {
 
   try {
     const formData = await request.formData()
-    const file = formData.get('file') as File
+    const file = formData.get('file')
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-    }
-    if (!(file instanceof File) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(file.type) || file.size > 4 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Envie uma imagem JPG, PNG, WebP, GIF ou AVIF de até 4 MB.' }, { status: 400 })
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: 'Nenhum arquivo enviado.' }, { status: 400 })
     }
 
-    const blob = await put(`fronteira-geek/${Date.now()}-${file.name}`, file, {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const validation = validateImageUpload({ name: file.name, type: file.type, size: file.size }, bytes)
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: 400 })
+    }
+
+    const blob = await put(`fronteira-geek/${Date.now()}-${validation.filename}`, Buffer.from(bytes), {
       access: 'public',
+      contentType: validation.mime,
     })
 
     // Track in media table
     const sql = getDb()
     await sql`
       INSERT INTO media (url, filename, mimetype, size, uploaded_by)
-      VALUES (${blob.url}, ${file.name}, ${file.type}, ${file.size}, ${session.userId})
+      VALUES (${blob.url}, ${validation.filename}, ${validation.mime}, ${bytes.byteLength}, ${session.userId})
     `
 
     return NextResponse.json({
       url: blob.url,
-      filename: file.name,
-      size: file.size,
-      type: file.type,
+      filename: validation.filename,
+      size: bytes.byteLength,
+      type: validation.mime,
     })
   } catch (error) {
     console.error('Upload failed:', error)
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Não foi possível enviar o arquivo.' }, { status: 500 })
   }
 }

@@ -3,20 +3,22 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Space_Grotesk } from 'next/font/google'
 import { headers } from 'next/headers'
 
+import { normalizeSiteUrl } from '@/lib/request-validation.mjs'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)),
   title: {
-    default: 'Fronteira Geek - Sua Dose Diaria de Noticias Geek',
+    default: 'Fronteira Geek - Sua Dose Diária de Notícias Geek',
     template: '%s | Fronteira Geek',
   },
-  description: 'A melhor fonte de noticias geek sobre anime, games, Marvel, DC, Star Wars, RPG e tecnologia.',
+  description: 'A melhor fonte de notícias geek sobre anime, games, Marvel, DC, Star Wars, RPG e tecnologia.',
   openGraph: {
     title: 'Fronteira Geek',
-    description: 'A melhor fonte de noticias geek.',
+    description: 'A melhor fonte de notícias geek.',
     siteName: 'Fronteira Geek',
     type: 'website',
   },

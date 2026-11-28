@@ -36,7 +36,7 @@ export function NewsletterForm() {
         <h3 className="font-heading text-lg font-bold text-foreground">Newsletter</h3>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
-        Receba as ultimas noticias geek direto no seu e-mail.
+        Receba as últimas notícias geek direto no seu e-mail.
       </p>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <input
@@ -55,7 +55,7 @@ export function NewsletterForm() {
           {status === "loading" ? "Inscrevendo..." : "Inscrever-se"}
         </button>
         {status === "success" && (
-          <p className="text-sm text-primary">Voce esta inscrito!</p>
+          <p className="text-sm text-primary">Você está inscrito!</p>
         )}
         {status === "error" && (
           <p className="text-sm text-destructive">Algo deu errado. Tente novamente.</p>

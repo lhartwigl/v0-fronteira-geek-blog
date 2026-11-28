@@ -10,7 +10,7 @@ export function SiteFooter() {
             <Link href="/" className="flex items-center gap-2">
               <Brand />
             </Link>
-            <p className="text-sm text-muted-foreground mt-2">Sua dose diaria de noticias geek.</p>
+            <p className="text-sm text-muted-foreground mt-2">Sua dose diária de notícias geek.</p>
           </div>
           <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
             <Link href="/category/anime" className="hover:text-primary transition-colors">Anime</Link>

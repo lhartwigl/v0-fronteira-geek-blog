@@ -59,9 +59,11 @@ async function getLatestPosts() {
 }
 
 export default async function HomePage() {
-  const featured = await getFeaturedPost()
+  const [featured, latest] = await Promise.all([
+    getFeaturedPost(),
+    getLatestPosts(),
+  ])
   const posts = await getRecentPosts(featured?.id)
-  const latest = await getLatestPosts()
 
   const hasPosts = featured || posts.length > 0
 
@@ -73,7 +75,7 @@ export default async function HomePage() {
             Bem-vindo ao Fronteira Geek
           </h1>
           <p className="text-lg text-muted-foreground max-w-md">
-            Nenhum post publicado ainda. Volte em breve para as ultimas noticias geek.
+            Nenhum post publicado ainda. Volte em breve para as últimas notícias geek.
           </p>
         </div>
       )}
