@@ -1,4 +1,4 @@
--- Apply to a test database first. This does not activate the scheduler.
+-- Create editorial_runs table and deduplication indexes
 CREATE TABLE IF NOT EXISTS editorial_runs (
   id SERIAL PRIMARY KEY,
   publication_day DATE NOT NULL,

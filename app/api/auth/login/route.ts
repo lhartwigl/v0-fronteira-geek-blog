@@ -13,8 +13,6 @@ export async function POST(request: Request) {
   try { body = input.parse(await request.json()) }
   catch { return NextResponse.json({ error: 'Informe um email e senha válidos.' }, { status: 400 }) }
   try {
-    // The platform-provided client IP is used in production; the email bucket
-    // is independent of headers and remains enforced for every request.
     const ip = clientAddress(request)
     if (!await consumeLoginAttempt(body.email, ip)) return NextResponse.json({ error: 'Muitas tentativas. Aguarde 15 minutos para tentar novamente.' }, { status: 429, headers: { 'Retry-After': '900' } })
     const sql = getDb()
@@ -22,8 +20,7 @@ export async function POST(request: Request) {
     const user = rows.length === 1 ? rows[0] : null
     const valid = user ? await verifyPassword(body.password, user.password) : (await hashPassword('invalid-account-dummy-password'), false)
     if (!valid || !user || !ROLES.includes(user.role)) return NextResponse.json({ error: 'Email ou senha inválidos.' }, { status: 401 })
-    // Local previews must not upgrade a live password while the deployed
-    // legacy login still compares plain text. Upgrade only after deployment.
+    // Migra senhas legadas para scrypt somente em produção.
     if (!isPasswordHash(user.password) && process.env.VERCEL_ENV === 'production') {
       const upgraded = await hashPassword(body.password)
       const changed = await sql`UPDATE users SET password = ${upgraded}, updated_at = NOW() WHERE id = ${user.id} AND password = ${user.password} RETURNING password, updated_at::text AS auth_version`

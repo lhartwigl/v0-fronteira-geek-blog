@@ -1,6 +1,3 @@
--- No default administrator accounts are created.
--- User creation is handled by protected setup and the Team panel; no default credentials.
-
 -- Insert sample featured post
 INSERT INTO posts (title, slug, content, excerpt, category_id, featured, status, reading_time, meta_description, tags, author_id)
 VALUES (

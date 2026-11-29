@@ -57,7 +57,6 @@ async function generateContent(body: Record<string, unknown>): Promise<GeminiRes
   } catch {
     throw new EditorialError('AI_UNAVAILABLE')
   }
-  // Provider bodies can contain request data. Never forward or log them.
   if (!result.ok) {
     throw new EditorialError(
       result.status === 429 ? 'AI_LIMIT_REACHED' : 'AI_REQUEST_FAILED',

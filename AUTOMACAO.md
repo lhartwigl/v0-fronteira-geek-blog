@@ -33,7 +33,7 @@ Referências: https://aistudio.google.com/docs/google-search e https://aistudio.
 
 A página **Automação** é exclusiva de administradores e exibe um checklist indicando o que falta configurar, sem jamais expor as chaves. Administradores e autores podem preencher seus editores com o botão **Gerar com IA**; gerar um texto não concede ao autor permissão de publicação. O endpoint verifica sessão, origem e limite temporário de 10 gerações a cada 15 minutos por usuário e endereço. Publicações automáticas só são permitidas no ambiente de produção da Vercel (`VERCEL_ENV=production`).
 
-Os valores privados vão em `.env.local` e nas configurações da Vercel, nunca no `.env.example`, no GitHub ou no chat.
+Os valores privados vão em `.env.local` e nas configurações da Vercel, nunca no `.env.example` ou no GitHub.
 
 ## Publicar e ativar
 

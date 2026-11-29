@@ -1,5 +1,4 @@
--- Additive change. Apply before deploying the account-management release.
--- Does not modify existing passwords, roles, posts, or accounts.
+-- Create auth_rate_limits table and expiry index
 CREATE TABLE IF NOT EXISTS auth_rate_limits (
   bucket TEXT PRIMARY KEY,
   attempts INTEGER NOT NULL DEFAULT 1,

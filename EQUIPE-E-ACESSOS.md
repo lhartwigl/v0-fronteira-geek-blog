@@ -40,13 +40,13 @@ Permissoes e propriedade das materias sao verificadas nas rotas do servidor e re
 
 ## Situacao do banco e das senhas existentes
 
-O script `scripts/008-account-security.sql` adiciona somente a tabela de controle de tentativas e seu indice. Ele foi aplicado ao banco configurado. Nenhuma senha, perfil ou materia existente foi alterada pelo assistente.
+O script `scripts/008-account-security.sql` adiciona somente a tabela de controle de tentativas e seu indice. Nenhuma senha, perfil ou materia existente e alterada pela migracao.
 
 Senhas legadas continuam funcionando durante a transicao. Na primeira entrada bem-sucedida **depois de publicar a nova versao na Vercel/Production**, a senha legada recebe hash sem mudar o valor que a pessoa digita. Na previa local, essa migracao automatica fica suspensa para nao interromper o login da versao antiga que ainda esta no ar. Contas que nao entrarem ainda terao o armazenamento legado ate a migracao; a troca/redefinicao de senha sempre grava o novo hash.
 
 ## Antes de publicar
 
-1. Na Vercel, abra as variaveis do projeto e configure **SESSION_SECRET** para **Production**, com um segredo aleatorio de pelo menos 32 caracteres. Pode usar o valor privado ja preparado no `.env.local` desta copia. Nao coloque esse valor em arquivos rastreados ou no chat.
+1. Na Vercel, abra as variaveis do projeto e configure **SESSION_SECRET** para **Production**, com um segredo aleatorio de pelo menos 32 caracteres. Nao coloque esse valor em arquivos rastreados no Git.
 2. A conexao DATABASE_URL precisa apontar para o banco que recebeu o script 008. Se a hospedagem usar outro banco, execute o script nele antes da publicacao.
 3. Publique esta versao somente depois dessa configuracao. Os usuarios terao que entrar novamente, pois o mecanismo de sessao foi corrigido.
 4. Entre na versao publicada, confira Equipe e revise quem deve permanecer administrador. As contas existentes foram preservadas com seus perfis atuais.
